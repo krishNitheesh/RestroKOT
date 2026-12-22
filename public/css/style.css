@@ -872,7 +872,8 @@ body {
   .no-print {
     display: none !important;
   }
-  #print-modal {
+  #print-modal,
+  #print-modal.hidden {
     position: static !important;
     display: block !important;
     background: transparent !important;

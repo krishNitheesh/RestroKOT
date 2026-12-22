@@ -77,8 +77,17 @@ def wait_for_server(port: int, timeout: float = 15.0) -> bool:
 
 
 def open_app_window(url: str):
-    """Open RestroKOT in a clean borderless App Window (Edge/Chrome App Mode) or default browser."""
+    """Open RestroKOT in a clean borderless App Window with isolated --kiosk-printing profile (zero print preview)."""
     if sys.platform == 'win32':
+        profile_dir = os.path.join(db.DB_DIR, 'kiosk_browser_profile')
+        os.makedirs(profile_dir, exist_ok=True)
+        flags = [
+            f"--user-data-dir={profile_dir}",
+            "--kiosk-printing",
+            "--no-first-run",
+            "--no-default-browser-check",
+            f"--app={url}",
+        ]
         # Try common Windows Edge and Chrome paths for borderless --app mode
         candidates = [
             r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -89,12 +98,12 @@ def open_app_window(url: str):
         for exe in candidates:
             if os.path.isfile(exe):
                 try:
-                    subprocess.Popen([exe, "--kiosk-printing", f"--app={url}"])
+                    subprocess.Popen([exe] + flags)
                     return
                 except Exception:
                     pass
         # Fallback to shell start msedge or default browser
-        rc = os.system(f'start "" msedge --kiosk-printing --app="{url}"')
+        rc = os.system(f'start "" msedge --user-data-dir="{profile_dir}" --kiosk-printing --no-first-run --app="{url}"')
         if rc != 0:
             webbrowser.open(url)
     else:

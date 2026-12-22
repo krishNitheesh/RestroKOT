@@ -27,7 +27,7 @@ let state = {
   dietaryFilter: 'all',
   searchQuery: '',
   paymentMethod: 'cash',
-  
+
   // Running Bill State
   activeRunningOrder: null, // If editing an existing table order
   existingItems: [],        // Previously ordered items from Round 1, Round 2...
@@ -281,7 +281,7 @@ async function refreshCurrentTableOrder() {
       // Order was settled by another station
       resetToNewOrder();
     }
-  } catch (e) {}
+  } catch (e) { }
 }
 
 function resetToNewOrder() {
@@ -633,7 +633,7 @@ function renderCart() {
   if (!cartItemsContainer) return;
 
   const totalItemsCount = state.existingItems.reduce((s, i) => s + i.quantity, 0) +
-                          state.cart.reduce((s, i) => s + i.quantity, 0);
+    state.cart.reduce((s, i) => s + i.quantity, 0);
 
   const countBadge = document.getElementById('cart-item-count');
   if (countBadge) countBadge.textContent = totalItemsCount;
@@ -901,8 +901,7 @@ async function printBillAndSettle() {
       kotSocket.notifyAction('BILL_SETTLED', data.order);
       if (typeof closeOrdersDrawer === 'function') closeOrdersDrawer();
       renderThermalBill(data.order);
-      openPrintModal();
-      setTimeout(() => printReceiptCopies(2), 180);
+      setTimeout(() => printReceiptCopies(2), 120);
       resetToNewOrder();
       await loadActiveOrders();
       await loadTables();
@@ -1037,6 +1036,7 @@ function renderThermalBill(order) {
       <div style="font-size: 10px; margin-top: 6px; font-style: italic;">Thank you! Visit us again!</div>
     </div>
   `;
+  container.dataset.singleCopyHtml = container.innerHTML;
 }
 
 // ----------------- MODALS & DRAWERS ----------------- //
@@ -1395,8 +1395,7 @@ async function settleSpecificOrder(orderId) {
       kotSocket.notifyAction('BILL_SETTLED', data.order);
       if (typeof closeOrdersDrawer === 'function') closeOrdersDrawer();
       renderThermalBill(data.order);
-      openPrintModal();
-      setTimeout(() => printReceiptCopies(2), 180);
+      setTimeout(() => printReceiptCopies(2), 120);
       await loadActiveOrders();
       await loadTables();
       resetToNewOrder();
@@ -1453,26 +1452,32 @@ function printReceiptCopies(copies = 2) {
   `;
 
   if (copies === 2) {
-    // Print as 2 separate print jobs so thermal printer physically cuts between Bill 1 and Bill 2
+    // Print as 2 separate print jobs with a spooler gap so thermal printer physically cuts between Bill 1 and Bill 2
     container.innerHTML = makeCopyHtml('CUSTOMER COPY');
     let secondTriggered = false;
 
-    const handleFirstAfterPrint = () => {
-      window.removeEventListener('afterprint', handleFirstAfterPrint);
+    const triggerSecondPrint = () => {
+      window.removeEventListener('afterprint', onFirstAfterPrint);
       if (secondTriggered) return;
       secondTriggered = true;
 
-      container.innerHTML = makeCopyHtml('COUNTER COPY');
-      const handleSecondAfterPrint = () => {
-        window.removeEventListener('afterprint', handleSecondAfterPrint);
-        container.innerHTML = singleHtml;
-      };
-      window.addEventListener('afterprint', handleSecondAfterPrint);
-      setTimeout(() => window.print(), 350);
+      setTimeout(() => {
+        container.innerHTML = makeCopyHtml('COUNTER COPY');
+        const restoreAfterSecond = () => {
+          window.removeEventListener('afterprint', restoreAfterSecond);
+          container.innerHTML = singleHtml;
+        };
+        window.addEventListener('afterprint', restoreAfterSecond);
+        window.print();
+        setTimeout(() => { container.innerHTML = singleHtml; }, 1500);
+      }, 700);
     };
 
-    window.addEventListener('afterprint', handleFirstAfterPrint);
+    const onFirstAfterPrint = () => triggerSecondPrint();
+    window.addEventListener('afterprint', onFirstAfterPrint);
     window.print();
+    // Safety fallback if browser suppresses afterprint in kiosk mode
+    setTimeout(triggerSecondPrint, 2500);
   } else {
     container.innerHTML = makeCopyHtml('CUSTOMER COPY');
     const restoreSingle = () => {
